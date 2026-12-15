@@ -128,6 +128,126 @@
       "sourceSha256": "1a83e306b14e8ac1e7be858f945173ed52564d7f3f1cf64314e254ca353a09ac",
       "sha256": "1a83e306b14e8ac1e7be858f945173ed52564d7f3f1cf64314e254ca353a09ac",
       "processing": "Original upstream bytes, no processing."
+    },
+    {
+      "file": "sprite-gpt.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/sprite-gpt.png",
+      "sourceSha256": "41f79346666fbb776ee2baef2a0cf044850a50e30c177b3adf9bb14e84296467",
+      "sha256": "41f79346666fbb776ee2baef2a0cf044850a50e30c177b3adf9bb14e84296467",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 1536,
+      "height": 1024
+    },
+    {
+      "file": "face-gpt-nervous.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/face-gpt-nervous.png",
+      "sourceSha256": "ca4b2f4934f9951008524b6fc90f9a7dad1989384898b3edb43b31d7111b3acd",
+      "sha256": "ca4b2f4934f9951008524b6fc90f9a7dad1989384898b3edb43b31d7111b3acd",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 330,
+      "height": 300
+    },
+    {
+      "file": "face-gpt-aloof.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/face-gpt-aloof.png",
+      "sourceSha256": "83937d1b16ee6cc591f34a6b27031c53ee93e47a123d31661c105dc40df37dd8",
+      "sha256": "83937d1b16ee6cc591f34a6b27031c53ee93e47a123d31661c105dc40df37dd8",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 330,
+      "height": 300
+    },
+    {
+      "file": "face-gpt-calm.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/face-gpt-calm.png",
+      "sourceSha256": "b5c927c922cc87599b5ad30e3d4afb5193eb2b57b604546e6a2a25aa01834293",
+      "sha256": "b5c927c922cc87599b5ad30e3d4afb5193eb2b57b604546e6a2a25aa01834293",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 330,
+      "height": 300
+    },
+    {
+      "file": "sprite-claude.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/sprite-claude.png",
+      "sourceSha256": "81f0e787057dd9d5e400e5f43a44a1b55da4adfa7329aa712d986531cbd5d90d",
+      "sha256": "81f0e787057dd9d5e400e5f43a44a1b55da4adfa7329aa712d986531cbd5d90d",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 1536,
+      "height": 1024
+    },
+    {
+      "file": "face-claude-nervous.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/face-claude-nervous.png",
+      "sourceSha256": "8a2b620025cbe78a21cb7ed2c7bff50177aa9b3b39a1410c3f5789ea1c235888",
+      "sha256": "8a2b620025cbe78a21cb7ed2c7bff50177aa9b3b39a1410c3f5789ea1c235888",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 330,
+      "height": 300
+    },
+    {
+      "file": "face-claude-aloof.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/face-claude-aloof.png",
+      "sourceSha256": "672a42955cc38f4b00a5161676c8c3c8046f92db5f9d1ecfd668b45e592eb1fc",
+      "sha256": "672a42955cc38f4b00a5161676c8c3c8046f92db5f9d1ecfd668b45e592eb1fc",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 330,
+      "height": 300
+    },
+    {
+      "file": "face-claude-calm.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/face-claude-calm.png",
+      "sourceSha256": "b03a30c7da59b78886afb83c39bb4809ab9df5cf74bf02cfe4dee7c45c57824e",
+      "sha256": "b03a30c7da59b78886afb83c39bb4809ab9df5cf74bf02cfe4dee7c45c57824e",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 330,
+      "height": 300
+    },
+    {
+      "file": "sprite-gemini.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/sprite-gemini.png",
+      "sourceSha256": "ad5fbeb07c2212476d4670ec56b8e7202e21f05b42ab0461cf3150a43f91a2ef",
+      "sha256": "ad5fbeb07c2212476d4670ec56b8e7202e21f05b42ab0461cf3150a43f91a2ef",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 1536,
+      "height": 1024
+    },
+    {
+      "file": "face-gemini-nervous.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/face-gemini-nervous.png",
+      "sourceSha256": "8a868a4162dd780d24a06d01d915564f04f5f89b308a0862d8aa96eac7d36bcf",
+      "sha256": "8a868a4162dd780d24a06d01d915564f04f5f89b308a0862d8aa96eac7d36bcf",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 330,
+      "height": 300
+    },
+    {
+      "file": "face-gemini-aloof.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/face-gemini-aloof.png",
+      "sourceSha256": "dae9e6cd475a45c7eb2bee1446f4ac98215a8837fd47040774b1c5ca76eee213",
+      "sha256": "dae9e6cd475a45c7eb2bee1446f4ac98215a8837fd47040774b1c5ca76eee213",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 330,
+      "height": 300
+    },
+    {
+      "file": "face-gemini-calm.png",
+      "revision": "bb8b276ba637ade875ffdc8929895df16e11c701",
+      "source": "dsh-balance-pet-macos/Resources/face-gemini-calm.png",
+      "sourceSha256": "42dd63e3c236e229bb7fe561e7c88dc0733f7bae30134ef9250ff67936ce51a1",
+      "sha256": "42dd63e3c236e229bb7fe561e7c88dc0733f7bae30134ef9250ff67936ce51a1",
+      "processing": "Original upstream bytes, no processing.",
+      "width": 330,
+      "height": 300
     }
   ],
   "excluded": {

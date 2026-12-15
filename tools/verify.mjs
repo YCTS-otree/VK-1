@@ -11,13 +11,14 @@ const pkg = JSON.parse(fs.readFileSync(path.join(bundle, 'package.json'), 'utf8'
 assert.match(pkg.version, /^\d+\.\d+\.\d+$/)
 const entry = pkg.exports['.']
 assert.ok(fs.readFileSync(path.join(bundle, 'cordis.patch.yml'), 'utf8').includes(`name: ${entry}`))
-for (const file of [entry, 'widget.js', 'update-checker-v1.js']) {
+for (const file of [entry, 'widget.js', 'calendar-v1.js', 'update-checker-v1.js']) {
   const result = spawnSync(process.execPath, ['--check', path.join(bundle, file)], { encoding: 'utf8' })
   assert.equal(result.status, 0, result.stderr)
 }
 for (const file of pkg.files) assert.ok(fs.existsSync(path.join(bundle, file)), file)
 const provenance = JSON.parse(fs.readFileSync(path.join(bundle, 'asset-sources.json'), 'utf8'))
-assert.equal(provenance.assets.length, 15)
+assert.equal(provenance.assets.length, 27)
+assert.deepEqual(provenance.assets.map(a => a.file).sort(), fs.readdirSync(path.join(bundle, 'assets')).sort())
 for (const asset of provenance.assets) {
   const bytes = fs.readFileSync(path.join(bundle, 'assets', asset.file))
   const checksum = crypto.createHash('sha256').update(bytes).digest('hex')
@@ -29,6 +30,13 @@ for (const asset of provenance.assets) {
   }
 }
 for (const n of ['11', '12', '21', '22']) assert.equal(provenance.assets.find(a => a.file === `expression_${n}.png`).width, 1024)
+// Isolate storage and block external network during host lifecycle checks.
+const liveFetch = globalThis.fetch
+const originalHome = process.env.DSH_HOME
+fs.mkdirSync(path.join(root, 'Temp'), { recursive: true })
+const testHome = fs.mkdtempSync(path.join(root, 'Temp', 'check-'))
+process.env.DSH_HOME = testHome
+globalThis.fetch = async () => { throw new Error('offline fixture') }
 const plugin = await import(pathToFileURL(path.join(bundle, entry)))
 assert.equal(plugin.name, pkg.name)
 const routes = new Map()
@@ -48,6 +56,7 @@ plugin.apply({
   credentials: {},
   effect(factory) { cleanup = factory() },
 })
+for (const { file } of provenance.assets) assert.ok(routes.has('/dsh-vk1/' + file), file)
 for (const [url, route] of routes) {
   if (url.endsWith('/balance.json')) continue // No live credentials or paid API calls.
   let status, payload
@@ -84,6 +93,10 @@ assert.equal(disposed, routes.size + 1)
     assert.ok(Math.abs(Date.parse(cached.serverTime) - Date.parse(first.serverTime) - 3000) < 100, 'server time advances across cached responses')
   } finally { globalThis.fetch = originalFetch; Date.now = originalNow; disposeMock?.() }
 }
+globalThis.fetch = liveFetch
+if (originalHome === undefined) delete process.env.DSH_HOME
+else process.env.DSH_HOME = originalHome
+fs.rmSync(testHome, { recursive: true, force: true })
 for (const file of ['README.md', 'dsh-plugin/README.md', 'CHANGELOG.md']) {
   assert.ok(fs.readFileSync(path.join(root, file), 'utf8').includes(pkg.version), `${file}: version mismatch`)
 }
@@ -102,3 +115,4 @@ if (fs.existsSync(release)) {
 console.log(`Verified plugin ${pkg.version}: syntax, entry, assets, routes, injection, cleanup and current release checksums.`)
 await import('./behavior.mjs')
 await import('./update-checker.test.mjs')
+await import('./calendar.test.mjs')

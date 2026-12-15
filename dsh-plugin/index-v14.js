@@ -2,15 +2,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { createCalendar } from './calendar-v1.js'
 import { createUpdateChecker } from './update-checker-v1.js'
 
 // ============================================================================
-// dsh-vk1-balance-widget —— Host half (v13 cache identity)
+// dsh-vk1-balance-widget —— Host half (v14 cache identity)
 //
 //   VK-1 余额挂件的宿主侧。上游是「大肥鱼桌宠改_D-16BVM」(v11)：四表情 / 米盆
 //   充值 / 铁盆 / 火控雷达名牌，全部由 widget.js 在页面内实现。
 //
-//   素材（四张表情差分、米饭盆、铁盆、两个音效）都从包内读取并内存缓存；
+//   素材（角色、表情、道具与四路音效）都从包内读取并内存缓存；
 //   余额用 DSH 凭据服务拉取；页面脚本通过 tapIndex 注入——与 dsh-whale-widget
 //   同一套做法。
 // ============================================================================
@@ -29,20 +30,11 @@ const JSON_HEADERS = {
 }
 
 // path -> [file, content-type]
-const ASSET_ROUTES = {
-  '/dsh-vk1/expression_11.png': ['expression_11.png', 'image/png'],
-  '/dsh-vk1/expression_12.png': ['expression_12.png', 'image/png'],
-  '/dsh-vk1/expression_21.png': ['expression_21.png', 'image/png'],
-  '/dsh-vk1/expression_22.png': ['expression_22.png', 'image/png'],
-  '/dsh-vk1/rice.png': ['rice.png', 'image/png'],
-  '/dsh-vk1/iron_bowl.png': ['iron_bowl.png', 'image/png'],
-  '/dsh-vk1/hit.mp3': ['hit.mp3', 'audio/mpeg'],
-  '/dsh-vk1/feed.mp3': ['feed.mp3', 'audio/mpeg'],
-  '/dsh-vk1/pot_land.mp3': ['pot_land.mp3', 'audio/mpeg'],
-  '/dsh-vk1/pot_off.mp3': ['pot_off.mp3', 'audio/mpeg'],
-  ...Object.fromEntries(Array.from({ length: 5 }, (_, i) =>
-    [`/dsh-vk1/pat_hand_${i}.png`, [`pat_hand_${i}.png`, 'image/png']])),
-}
+const { assets } = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'asset-sources.json'), 'utf8'))
+const ASSET_ROUTES = Object.fromEntries(assets.map(({ file }) => {
+  if (!/^[a-z0-9_-]+[.](png|mp3)$/.test(file)) throw new Error('Invalid asset name')
+  return ['/dsh-vk1/' + file, [file, file.endsWith('.png') ? 'image/png' : 'audio/mpeg']]
+}))
 
 const name = 'dsh-vk1-balance-widget'
 const inject = ['webServer', 'credentials']
@@ -53,17 +45,31 @@ function apply(ctx) {
   let widgetSource = null
   let balanceCache = null
   let balanceInFlight = null
+  const calendarFile = path.join(path.dirname(UPDATE_STATE), 'calendar.json')
+  function saveJson(file, data) {
+    const temp = path.join(path.dirname(file), 'Temp')
+    fs.mkdirSync(temp, { recursive: true })
+    const temporary = path.join(temp, path.basename(file) + '.' + process.pid + '.tmp')
+    try {
+      fs.writeFileSync(temporary, JSON.stringify(data) + '\n', 'utf8')
+      fs.renameSync(temporary, file)
+    } finally { try { fs.unlinkSync(temporary) } catch {} }
+  }
+  const calendar = createCalendar({
+    read: () => JSON.parse(fs.readFileSync(calendarFile, 'utf8')),
+    save: data => saveJson(calendarFile, data),
+    request: async (year, signal) => {
+      const res = await fetch('https://raw.githubusercontent.com/NateScarlet/holiday-cn/master/' + year + '.json', {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]), cache: 'no-store', redirect: 'error',
+      })
+      if (!res.ok) throw new Error('Calendar unavailable')
+      return res.json()
+    },
+  })
   const updates = createUpdateChecker({
     currentVersion: VERSION,
     readState: () => JSON.parse(fs.readFileSync(UPDATE_STATE, 'utf8')),
-    saveState: state => {
-      fs.mkdirSync(path.dirname(UPDATE_STATE), { recursive: true })
-      const temporary = UPDATE_STATE + '.' + process.pid + '.tmp'
-      try {
-        fs.writeFileSync(temporary, JSON.stringify(state) + '\n', 'utf8')
-        fs.renameSync(temporary, UPDATE_STATE)
-      } finally { try { fs.unlinkSync(temporary) } catch {} }
-    },
+    saveState: state => saveJson(UPDATE_STATE, state),
     fetchVersion: async signal => {
       const res = await fetch('https://raw.githubusercontent.com/YCTS-otree/VK-1/main/dsh-plugin/package.json', {
         signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
@@ -236,13 +242,15 @@ function apply(ctx) {
 
   disposers.push(ctx.webServer.register({
     kind: 'exact', path: '/dsh-vk1/update.json',
-    handler: (req, res) => { res.writeHead(200, JSON_HEADERS); res.end(JSON.stringify(updates.snapshot())) },
+    handler: (req, res) => { res.writeHead(200, JSON_HEADERS); res.end(JSON.stringify({ ...updates.snapshot(), holidays: calendar.snapshot() })) },
   }))
 
   ctx.effect(() => {
     updates.start()
+    void calendar.start()
     return () => {
       updates.stop()
+      calendar.stop()
       for (const d of disposers) {
         try { d() } catch (err) {}
       }

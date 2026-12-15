@@ -88,6 +88,7 @@
     aloof: BASE + '/expression_12.png',
     calm: BASE + '/expression_21.png',
   }
+  var CHARACTERS = { deepseek: '蓝色大肥鱼', gpt: 'GPT 龙娘', claude: '大小姐 Claude', gemini: '北美猫娘 Gemini' }
   var EXPR_ORDER = ['happy', 'nervous', 'aloof', 'calm']
   var RICE_URL = BASE + '/rice.png'
   var IRON_URL = BASE + '/iron_bowl.png'
@@ -239,26 +240,50 @@
   var art = document.createElement('div')
   art.className = 'dshvk1-art'
 
-  var faces = {}
-  var flashes = {}
-  EXPR_ORDER.forEach(function (key) {
-    var im = document.createElement('img')
-    im.className = 'dshvk1-face'
-    im.src = EXPR_URL[key]
-    im.alt = LABEL_TEXT
-    im.draggable = false
-    im.style.display = key === 'happy' ? 'block' : 'none'
-    art.appendChild(im)
-    faces[key] = im
-
-    var fl = document.createElement('div')
-    fl.className = 'dshvk1-flash'
-    fl.style.webkitMaskImage = 'url(' + EXPR_URL[key] + ')'
-    fl.style.maskImage = 'url(' + EXPR_URL[key] + ')'
-    fl.style.display = key === 'happy' ? 'block' : 'none'
-    art.appendChild(fl)
-    flashes[key] = fl
-  })
+  // The wide sprites share one silhouette. Only the transparent face patch changes.
+  var faces = {}, flashes = {}
+  function renderCharacter() {
+    while (art.firstChild) art.removeChild(art.firstChild)
+    faces = {}
+    if (wide()) {
+      var baseSprite = element('img', null, art, 'dshvk1-face')
+      baseSprite.src = spriteUrl()
+      baseSprite.draggable = false
+      baseSprite.alt = CHARACTERS[state.character]
+    }
+    EXPR_ORDER.forEach(function (key) {
+      if (!wide() || key !== 'happy') {
+        var im = element('img', null, art, 'dshvk1-face')
+        im.draggable = false
+        im.alt = wide() ? '' : CHARACTERS.deepseek
+        im.src = wide() ? BASE + '/face-' + state.character + '-' + key + '.png' : EXPR_URL[key]
+        if (wide()) {
+          // PetAssets.facePatchRect in the 1536 x 1024 source image.
+          im.style.left = 1010 / 1536 * 100 + '%'
+          im.style.top = 330 / 1024 * 100 + '%'
+          im.style.width = 330 / 1536 * 100 + '%'
+          im.style.height = 300 / 1024 * 100 + '%'
+        }
+        im.style.display = key === state.expr ? 'block' : 'none'
+        faces[key] = im
+      }
+      var fl = element('div', null, art, 'dshvk1-flash')
+      fl.style.webkitMaskImage = fl.style.maskImage = 'url(' + (wide() ? spriteUrl() : EXPR_URL[key]) + ')'
+      fl.style.display = key === state.expr ? 'block' : 'none'
+      flashes[key] = fl
+    })
+  }
+  function chooseCharacter(key) {
+    if (!Object.hasOwn(CHARACTERS, key) || key === state.character) return
+    blockPat()
+    state.character = key
+    renderCharacter()
+    updateHitSource()
+    saveOptions()
+    fitSize()
+    settle()
+    saveAnchor()
+  }
 
   var panel = document.createElement('div')
   panel.className = 'dshvk1-panel'
@@ -301,7 +326,7 @@
 
   // ----------------------------------------------------------------- state ---
   var state = {
-    size: DEFAULT_SIZE,
+    size: DEFAULT_SIZE, preferredSize: DEFAULT_SIZE, character: 'deepseek',
     real: NaN,
     bookedAt: NaN,
     bookedBal: NaN,
@@ -343,9 +368,16 @@
     lastTabletClick: null,
   }
 
+  function wide() { return state.character !== 'deepseek' }
+  function spriteUrl() { return wide() ? BASE + '/sprite-' + state.character + '.png' : EXPR_URL[state.expr] }
+  function aspect() { return wide() ? 1.5 : 1 }
+  function artWidth() { return state.size * aspect() }
+  // The additional 512 pixels are on the tail side of the original 1024px square.
+  function fromLeft(fraction) { return artWidth() - state.size * (1 - fraction) }
+  function localX(fraction) { return mirrored() ? state.size * (1 - fraction) : fromLeft(fraction) }
   function scaleOf() { return state.size / 1024 }
   function mirrored() { return state.h === 'right' }
-  function headXLocal() { return state.size * (mirrored() ? 0.33 : 0.67) }
+  function headXLocal() { return localX(0.67) }
   function headYLocal() { return state.size * 0.36 }
   function headScreen() { return { x: state.left + headXLocal(), y: state.top + headYLocal() } }
   function floaterStep() { return Math.max(18, 34 * scaleOf() * 1.7) }
@@ -359,7 +391,10 @@
   function quad() {
     var sc = scaleOf()
     var P = []
-    for (var i = 0; i < 4; i++) P.push({ x: QX[i] * sc, y: QY[i] * sc })
+    // Character-specific safe areas from upstream Resources/README.md.
+    var xs = !wide() ? QX : state.character === 'gemini' ? [1065, 1400, 1430, 1095] : [1060, 1413, 1443, 1090]
+    var ys = !wide() ? QY : state.character === 'gemini' ? [699, 646, 836, 889] : [699, 644, 834, 889]
+    for (var i = 0; i < 4; i++) P.push({ x: xs[i] * sc, y: ys[i] * sc })
     var lw = Math.sqrt(Math.pow(P[1].x - P[0].x, 2) + Math.pow(P[1].y - P[0].y, 2))
     var lh = Math.sqrt(Math.pow(P[3].x - P[0].x, 2) + Math.pow(P[3].y - P[0].y, 2))
     return { P: P, lw: lw, lh: lh }
@@ -367,6 +402,7 @@
 
   function layout() {
     root.style.setProperty('--dshvk1-s', state.size + 'px')
+    root.style.width = artWidth() + 'px'
     var flip = mirrored()
     root.classList.toggle('dshvk1-mirror', flip)
     var q = quad()
@@ -380,14 +416,14 @@
     var d = (P[3].y - P[0].y) / ph
     // Mirrored: the artwork flipped about the widget centre, so map the panel onto
     // the mirrored quad instead of flipping the glyphs (det stays positive).
-    var m = flip ? [a, -b, -c, d, state.size - P[1].x, P[1].y] : [a, b, c, d, P[0].x, P[0].y]
+    var m = flip ? [a, -b, -c, d, artWidth() - P[1].x, P[1].y] : [a, b, c, d, P[0].x, P[0].y]
     panel.style.width = pw + 'px'
     panel.style.height = ph + 'px'
     panel.style.setProperty('--dshvk1-ph', ph + 'px')
     panel.style.transform = 'matrix(' + m.join(',') + ')'
     var r = Math.max(2.5, state.size * 0.032)
     var cx = (P[1].x + P[2].x) / 2
-    if (flip) cx = state.size - cx
+    if (flip) cx = artWidth() - cx
     var cy = (P[1].y + P[2].y) / 2 + state.size * 0.05
     dot.style.width = (r * 2) + 'px'
     dot.style.height = (r * 2) + 'px'
@@ -438,7 +474,7 @@
     el.style.color = gain ? GAIN_FILL : CUE_FILL
     el.style.textShadow = '1px 1px 0 ' + (gain ? GAIN_EDGE : CUE_EDGE)
     stage.appendChild(el)
-    state.floaters.push({ T: 0, x: x, y: y, jitter: 7 * scaleOf(), tw: el.offsetWidth || 0, gain: !!gain, el: el })
+    state.floaters.push({ T: 0, x: x, y: y, jitter: 7 * scaleOf(), gain: !!gain, el: el })
     if (state.floaters.length > 20) {
       var old = state.floaters.shift()
       if (old.el && old.el.parentNode) old.el.parentNode.removeChild(old.el)
@@ -629,21 +665,15 @@
   }
 
   function charHitAt(x, y) {
-    // Feed test uses the character's per-pixel alpha, exactly like RiceOnGirl.
-    if (!hitCanvas || !hitReady) return false
-    var w = state.size
-    var lx = x - state.left
-    var ly = y - state.top
-    if (lx < 0 || ly < 0 || lx >= w || ly >= w) return false
-    if (mirrored()) lx = w - lx
+    return pixelHit((x - state.left) / artWidth(), (y - state.top) / state.size)
+  }
+  function pixelHit(u, v) {
+    if (!hitReady || u < 0 || v < 0 || u >= 1 || v >= 1) return false
+    var x = Math.floor(u * hitCanvas.width)
+    if (mirrored()) x = hitCanvas.width - 1 - x
     try {
-      var data = hitCanvas.getContext('2d').getImageData(
-        Math.min(609, Math.max(0, Math.floor(lx / w * 610))),
-        Math.min(609, Math.max(0, Math.floor(ly / w * 610))), 1, 1).data
-      return data[3] > 8
-    } catch (err) {
-      return false
-    }
+      return hitCanvas.getContext('2d').getImageData(x, Math.floor(v * hitCanvas.height), 1, 1).data[3] > 8
+    } catch (err) { return false }
   }
   function riceOnGirl(bowl) {
     var hw = bowl.artW / 2
@@ -666,7 +696,7 @@
     return false
   }
 
-  function ironAnchorX() { return state.left + state.size * (mirrored() ? (1 - 0.5558) : 0.5558) }
+  function ironAnchorX() { return state.left + localX(0.5558) }
   var wornSequence = 0
   function ironStackIndex(p) {
     var index = 0
@@ -987,7 +1017,7 @@
     for (var i = 0; i < EXPR_ORDER.length; i++) {
       var k = EXPR_ORDER[i]
       var on = k === want
-      faces[k].style.display = on ? 'block' : 'none'
+      if (faces[k]) faces[k].style.display = on ? 'block' : 'none'
       flashes[k].style.display = on ? 'block' : 'none'
     }
     updateHitSource()
@@ -1248,7 +1278,6 @@
       if (!f.el) continue
       if (alpha <= 0) { f.el.style.opacity = '0'; continue }
       var fx = f.x + Math.round(f.jitter * Math.sin(t * 9))
-      if (mirrored()) fx = state.left + (state.size - (fx - state.left) - f.tw)
       var fy = f.y - Math.round(t * em * 2.7)
       f.el.style.opacity = String(alpha)
       f.el.style.transform = 'translate(' + fx + 'px,' + fy + 'px) scale(' + pop + ')'
@@ -1275,7 +1304,7 @@
   var potArtReady = false
   var potMask = { key: '', url: '', applied: '' }
   function updateHitSource() {
-    var url = EXPR_URL[state.expr] || EXPR_URL.happy
+    var url = spriteUrl()
     if (hitSrc === url) return
     hitSrc = url
     hitReady = false
@@ -1284,8 +1313,8 @@
       probe.onload = function () {
         if (stopped || hitSrc !== url) return
         try {
-          hitCanvas.getContext('2d').clearRect(0, 0, 610, 610)
-          hitCanvas.getContext('2d').drawImage(probe, 0, 0, 610, 610)
+          hitCanvas.width = 610 * aspect()
+          hitCanvas.getContext('2d').drawImage(probe, 0, 0, hitCanvas.width, 610)
           hitReady = true
         } catch (err) {}
       }
@@ -1350,13 +1379,13 @@
     // in the degraded form, because nothing is cached on this path).
     if (!potArtReady) return ''
     var worn = ironWornSize()
-    var key = state.size + '/' + worn.w + 'x' + worn.h
+    var key = artWidth() + '/' + worn.w + 'x' + worn.h
     if (potMask.key === key) return potMask.url
     potMask.key = key
     potMask.url = ''
     try {
       var W = state.size
-      var cx = W * 0.5558
+      var cx = fromLeft(0.5558)
       var rimY = W * 0.3639
       var pad = Math.ceil(W * 0.02)                 // covers the worn tilt
       var x0 = Math.floor(cx - worn.w / 2 - pad)
@@ -1382,7 +1411,7 @@
       var alpha = tg.getImageData(0, 0, t.width, t.height).data
       var margin = Math.max(2, Math.round(W * 0.008))   // swallow the AA fringe
       var c = document.createElement('canvas')
-      c.width = W
+      c.width = Math.ceil(artWidth())
       c.height = W
       var g = c.getContext('2d')
       // A CSS mask fed an IMAGE is read through its ALPHA channel (mask-mode:
@@ -1390,7 +1419,7 @@
       // fully opaque and the mask would silently do nothing at all — which is what the
       // first version did.
       g.fillStyle = '#fff'
-      g.fillRect(0, 0, W, W)
+      g.fillRect(0, 0, c.width, W)
       g.globalCompositeOperation = 'destination-out'
       for (var x = 0; x < t.width; x++) {
         var top = -1
@@ -1432,11 +1461,7 @@
     try {
       var r = root.getBoundingClientRect()
       if (!r || r.width <= 0 || r.height <= 0) return false
-      var lx = (e.clientX - r.left) / r.width * 610
-      var ly = (e.clientY - r.top) / r.height * 610
-      if (lx < 0 || ly < 0 || lx >= 610 || ly >= 610) return false
-      var data = hitCanvas.getContext('2d').getImageData(Math.floor(lx), Math.floor(ly), 1, 1).data
-      return data[3] > 10
+      return pixelHit((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
     } catch (err) {
       return false
     }
@@ -1455,7 +1480,7 @@
     return null
   }
   function inHeadBox(x, y) {
-    var cx = state.left + state.size * (mirrored() ? (1 - 0.47) : 0.47)
+    var cx = state.left + localX(0.47)
     var cy = state.top + state.size * 0.30
     return Math.abs(x - cx) < state.size * 0.26 && Math.abs(y - cy) < state.size * 0.18
   }
@@ -1477,7 +1502,7 @@
   }
   function settle() {
     var vp = viewport()
-    var w = state.size, h = state.size
+    var w = artWidth(), h = state.size
     if (state.dragWidget) {
       state.left = clamp(state.left, 0, Math.max(0, vp.w - w - rightGap()))
       state.top = clamp(state.top, 0, Math.max(0, vp.h - h))
@@ -1495,7 +1520,7 @@
   function saveAnchor() {
     try {
       var vp = viewport()
-      var w = state.size, h = state.size
+      var w = artWidth(), h = state.size
       var leftDist = state.left, rightDist = vp.w - state.left - w
       var topDist = state.top, bottomDist = vp.h - state.top - h
       var hAnchor = leftDist <= rightDist ? 'left' : 'right'
@@ -1514,7 +1539,7 @@
       if (!a || a.v !== 2 || (a.hAnchor !== 'left' && a.hAnchor !== 'right') || typeof a.hDist !== 'number' ||
           (a.vAnchor !== 'top' && a.vAnchor !== 'bottom') || typeof a.vDist !== 'number') return false
       var vp = viewport()
-      var w = state.size, h = state.size
+      var w = artWidth(), h = state.size
       var effectiveRightDist = a.hAnchor === 'right' ? a.hDist + (state.scrollGapOn ? rightGap() : 0) : a.hDist
       var l = a.hAnchor === 'left' ? a.hDist : vp.w - effectiveRightDist - w
       var t = a.vAnchor === 'top' ? a.vDist : vp.h - a.vDist - h
@@ -1611,7 +1636,7 @@
     var dy = e.clientY - d.y
     if (dx * dx + dy * dy >= 9) d.moved = true
     var vp = viewport()
-    state.left = clamp(d.left + dx, 0, Math.max(0, vp.w - state.size - rightGap()))
+    state.left = clamp(d.left + dx, 0, Math.max(0, vp.w - artWidth() - rightGap()))
     state.top = clamp(d.top + dy, 0, Math.max(0, vp.h - state.size))
     express()
   }
@@ -1649,12 +1674,12 @@
     if (!d.moved) { poll(true); return }
 
     var vp = viewport()
-    var w = state.size, h = state.size
+    var w = artWidth(), h = state.size
     var left = state.left, top = state.top
     var centerX = left + w / 2
     var centerY = top + h / 2
-    if (centerX < vp.w / 4) { state.h = 'left'; state.hOff = 0 }
-    else if (centerX > vp.w * 3 / 4) { state.h = 'right'; state.hOff = 0 }
+    if (left <= 0 || centerX < vp.w / 4) { state.h = 'left'; state.hOff = 0 }
+    else if (left + w >= vp.w - rightGap() || centerX > vp.w * 3 / 4) { state.h = 'right'; state.hOff = 0 }
     else { state.h = null; state.hOff = left }
     if (centerY < vp.h / 4) { state.v = 'top'; state.vOff = 0 }
     else if (centerY > vp.h * 3 / 4) { state.v = 'bottom'; state.vOff = 0 }
@@ -1686,6 +1711,7 @@
     openMenu(e.clientX, e.clientY)
   }
   function onResize() {
+    fitSize()
     if (state.h === null && state.v === null && applyAnchorPos()) return
     settle()
   }
@@ -1758,8 +1784,15 @@
 
   // ------------------------------------------------------------ size & gap ---
   function setSize(v) {
-    state.size = clamp(Math.round(v) || DEFAULT_SIZE, MIN_SIZE, MAX_SIZE)
-    try { localStorage.setItem(SIZE_KEY, String(state.size)) } catch (err) {}
+    state.preferredSize = clamp(Math.round(v) || DEFAULT_SIZE, MIN_SIZE, MAX_SIZE)
+    try { localStorage.setItem(SIZE_KEY, String(state.preferredSize)) } catch (err) {}
+    fitSize()
+    settle()
+    saveAnchor()
+  }
+  function fitSize() {
+    var vp = viewport()
+    state.size = Math.max(1, Math.floor(Math.min(state.preferredSize, (vp.w - rightGap()) / aspect(), vp.h)))
     riceSizeCache = null
     for (var i = 0; i < state.bowls.length; i++) {
       var b = state.bowls[i]
@@ -1768,18 +1801,15 @@
       b.el.style.width = s.w + 'px'
       b.el.style.height = s.h + 'px'
     }
-    layout()
-    settle()
-    saveAnchor()
   }
   function saveGap() {
     try { localStorage.setItem(GAP_KEY, JSON.stringify({ on: state.scrollGapOn, px: state.scrollGapPx })) } catch (err) {}
   }
-  function setScrollGapOn(on) { state.scrollGapOn = !!on; saveGap(); settle(); saveAnchor() }
+  function setScrollGapOn(on) { state.scrollGapOn = !!on; saveGap(); fitSize(); settle(); saveAnchor() }
   function setScrollGapPx(v) {
     if (!state.scrollGapOn) return
     state.scrollGapPx = Math.max(0, Math.round(Number(v) || 0))
-    saveGap(); settle(); saveAnchor()
+    saveGap(); fitSize(); settle(); saveAnchor()
   }
   function saveSound() {
     try { localStorage.setItem(SOUND_KEY, JSON.stringify({ on: state.soundOn, vol: state.volume })) } catch (err) {}
@@ -1847,8 +1877,8 @@
     var w = 446 * k, h = 392 * k
     var palmX = [0.319, 0.356, 0.318, 0.425, 0.298][frameIndex] + 0.393
     var palmY = [0.511, 0.720, 0.835, 0.744, 0.608][frameIndex] - 0.206
-    var x = state.size * 0.67 - palmX * w
-    if (mirrored()) x = state.size - x - w
+    var x = fromLeft(0.67) - palmX * w
+    if (mirrored()) x = artWidth() - x - w
     var y = 40 * (446 / 107) * k - palmY * h
     hands[frameIndex].style.width = w + 'px'
     hands[frameIndex].style.height = h + 'px'
@@ -1881,7 +1911,7 @@
   function onTablet(x, y) {
     var q = quad().P
     var lx = x - state.left, ly = y - state.top
-    if (mirrored()) lx = state.size - lx
+    if (mirrored()) lx = artWidth() - lx
     var ax = q[1].x - q[0].x, ay = q[1].y - q[0].y
     var bx = q[3].x - q[0].x, by = q[3].y - q[0].y
     var det = ax * by - ay * bx
@@ -1889,23 +1919,54 @@
     var v = (ax * (ly - q[0].y) - ay * (lx - q[0].x)) / det
     return u >= 0 && u <= 1 && v >= 0 && v <= 1
   }
+  // Beijing dates from the State Council annual notices. A validated host calendar
+  // overrides the bundled year without blocking the first offline clock render.
+  var holidayYears = {}
+  function addBreak(year, month, first, last) {
+    var dates = holidayYears[year] || (holidayYears[year] = new Set())
+    for (var day = first; day <= last; day++) dates.add(new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10))
+  }
+  ;[[1,1,3],[2,15,23],[4,4,6],[5,1,5],[6,19,21],[9,25,27],[10,1,7]].forEach(function (days) { addBreak(2026, ...days) })
+  ;[[1,1,3],[2,5,13],[4,3,5],[5,1,5],[6,9,9],[9,15,15],[10,1,7]].forEach(function (days) { addBreak(2027, ...days) })
+  function tariffAt(bj) {
+    var midnight = Date.UTC(bj.getUTCFullYear(), bj.getUTCMonth(), bj.getUTCDate())
+    var now = bj.getTime()
+    var estimated = false
+    // Walk actual boundaries. A nine-day holiday plus adjacent weekends can
+    // exceed a week. The host accepts no more than 60 days off per year.
+    for (var i = 0; i < 200; i++) {
+      var day = new Date(midnight + i * 86400000)
+      if (day.getUTCDay() === 0 || day.getUTCDay() === 6) continue
+      var dates = holidayYears[day.getUTCFullYear()]
+      if (!dates) estimated = true
+      else if (dates.has(day.toISOString().slice(0, 10))) continue
+      for (var hour of [9, 12, 14, 18]) {
+        var next = day.getTime() + hour * 3600000
+        if (next > now) return { off: hour === 9 || hour === 14, left: Math.ceil((next - now) / 1000), estimated: estimated }
+      }
+    }
+    return { off: true, left: 0, estimated: true }
+  }
+  var lastClockSecond = null
   function updateTablet() {
     if (!clockEl) return
     labelEl.style.display = state.peakMode ? 'none' : ''
     amountEl.style.display = state.peakMode ? 'none' : ''
     clockEl.style.display = state.peakMode ? 'flex' : 'none'
     if (!state.peakMode) return
-    var bj = new Date(Date.now() + state.cloudOffset + 8 * 3600000)
-    var seconds = bj.getUTCHours() * 3600 + bj.getUTCMinutes() * 60 + bj.getUTCSeconds()
-    var off = seconds >= 1800 && seconds < 30600
-    var target = off ? 30600 : (seconds < 1800 ? 1800 : 88200)
+    var second = Math.floor((Date.now() + state.cloudOffset) / 1000)
+    if (second === lastClockSecond) return
+    lastClockSecond = second
+    var bj = new Date(second * 1000 + 8 * 3600000)
+    var tariff = tariffAt(bj)
+    var off = tariff.off, left = tariff.left
     function pad(n) { return String(n).padStart(2, '0') }
-    var left = target - seconds
     clockLines[0].textContent = pad(bj.getUTCHours()) + ':' + pad(bj.getUTCMinutes()) + ':' + pad(bj.getUTCSeconds())
     clockLines[1].textContent = off ? '梁文谷' : '梁文峰'
     clockLines[1].style.color = off ? '#96e2aa' : '#f0be78'
-    clockLines[2].textContent = (off ? '距峰时 ' : '距谷时 ') + Math.floor(left / 3600) + ':' + pad(Math.floor(left / 60) % 60) + ':' + pad(left % 60)
-    panel.title = '北京时间；沿用上游 00:30–08:30 谷时规则，不含节假日调整'
+    clockLines[2].textContent = (tariff.estimated ? '约' : '') + (off ? '距峰时 ' : '距谷时 ') + Math.floor(left / 3600) + ':' + pad(Math.floor(left / 60) % 60) + ':' + pad(left % 60)
+    panel.title = '北京时间，周一至周五 09:00–12:00、14:00–18:00 为峰时，周末和节假日全天谷时。' +
+      (tariff.estimated ? '部分年份暂无假期数据，按星期估算。' : '')
   }
   function tickTablet(dt) {
     if (!state.peakMode) return
@@ -1917,7 +1978,7 @@
     updateTablet()
   }
   function saveOptions() {
-    try { localStorage.setItem(OPTIONS_KEY, JSON.stringify({ fxBowl: state.fxBowl, fxPat: state.fxPat, fxHurt: state.fxHurt, theme: state.theme, cueVolumes: state.cueVolumes })) } catch (e) {}
+    try { localStorage.setItem(OPTIONS_KEY, JSON.stringify({ character: state.character, fxBowl: state.fxBowl, fxPat: state.fxPat, fxHurt: state.fxHurt, theme: state.theme, cueVolumes: state.cueVolumes })) } catch (e) {}
   }
 
   // Four-page settings surface. All placement follows grid/flex layout, including narrow viewports.
@@ -1931,7 +1992,7 @@
     '.dshvk1-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px 20px;border-bottom:1px solid var(--vk-border)}',
     '.dshvk1-dialog button,.dshvk1-dialog select,.dshvk1-dialog input{font:inherit;color:inherit;box-sizing:border-box}',
     '.dshvk1-dialog button,.dshvk1-dialog select{background:var(--vk-card);border:1px solid var(--vk-border);border-radius:8px;padding:7px 11px;cursor:pointer}',
-    '.dshvk1-dialog button[aria-selected=true]{color:var(--vk-accent);border-color:var(--vk-accent);font-weight:700}',
+    '.dshvk1-dialog button[aria-selected=true],.dshvk1-dialog button[aria-pressed=true]{color:var(--vk-accent);border-color:var(--vk-accent);font-weight:700}',
     '.dshvk1-dialog button:focus-visible,.dshvk1-dialog input:focus-visible,.dshvk1-dialog select:focus-visible{outline:2px solid var(--vk-accent);outline-offset:2px}',
     '.dshvk1-dialog button:disabled{opacity:.5;cursor:default}.dshvk1-content{padding:4px 20px 20px;overflow-wrap:anywhere}',
     '.dshvk1-setting{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--vk-border)}',
@@ -2020,6 +2081,12 @@
       b.setAttribute('aria-selected', String(settingsPage === tab[0]))
     })
     if (settingsPage === 'display') {
+      element('h3', '角色', content)
+      var choices = element('div', null, content, 'dshvk1-actions')
+      Object.keys(CHARACTERS).forEach(function (key) {
+        var button = action(choices, CHARACTERS[key], function () { chooseCharacter(key); renderSettings() })
+        button.setAttribute('aria-pressed', String(state.character === key))
+      })
       element('h3', '功能选择', content)
       ;[['fxBowl', '充值后掉落饭盆，手动拖取'], ['fxPat', '鼠标抚摸了会开心'], ['fxHurt', '扣费时播放音效与动画']].forEach(function (item) {
         toggle(item[1], state[item[0]], function (v) { state[item[0]] = v; saveOptions(); if (!v && item[0] === 'fxPat') blockPat() })
@@ -2033,7 +2100,7 @@
       })
       var sizes = element('div', null, content, 'dshvk1-actions')
       SIZES.forEach(function (s) { action(sizes, s + 'px', function () { setSize(s); renderSettings() }) })
-      numeric(element('div', null, content, 'dshvk1-setting'), '自定义尺寸（px）', state.size, MIN_SIZE, MAX_SIZE, 1, setSize)
+      numeric(element('div', null, content, 'dshvk1-setting'), '自定义尺寸（px）', state.preferredSize, MIN_SIZE, MAX_SIZE, 1, setSize)
       toggle('避让滚动条', state.scrollGapOn, setScrollGapOn)
       numeric(element('div', null, content, 'dshvk1-setting'), '避让宽度（px）', state.scrollGapPx, 0, 100, 1, setScrollGapPx)
       element('h3', '今日消费', content)
@@ -2045,7 +2112,7 @@
         saveUsage()
       }).disabled = !isFinite(state.real)
       action(content, '显示峰谷时钟', function () { state.peakMode = true; state.peakHold = 5; updateTablet(); settings.close() })
-      hint('也可双击平板切换。离开角色 5 秒恢复余额；沿用上游北京时间 00:30–08:30 谷时规则，不含节假日调整。')
+      hint('也可双击平板切换。离开角色 5 秒恢复余额；北京时间周一至周五 09:00–12:00、14:00–18:00 为峰时，周末和节假日全天谷时。缺少假期数据时按星期估算。')
     } else if (settingsPage === 'sound') {
       toggle('开启声音', state.soundOn, function (on) { state.soundOn = on; saveSound(); if (!on) stopPlaying() })
       numeric(element('div', null, content, 'dshvk1-setting'), '总音量', state.volume, 0, 100, 1, function (v) { state.volume = v; saveSound() }, 'range')
@@ -2278,6 +2345,10 @@
     updateBusy = true
     fetch(BASE + '/update.json', { cache: 'no-store' }).then(function (r) { return r.json() }).then(function (status) {
       if (stopped || !status || !status.ok) return
+      Object.entries(status.holidays || {}).forEach(function (entry) {
+        if (/^[0-9]{4}$/.test(entry[0]) && Array.isArray(entry[1])) holidayYears[entry[0]] = new Set(entry[1])
+      })
+      lastClockSecond = null
       // Only links to the maintained repository are accepted from the local status route.
       status.url = 'https://github.com/YCTS-otree/VK-1'
       if (!updateStatus || updateStatus.latestVersion !== status.latestVersion || updateStatus.available !== status.available) showUpdateNotice(status)
@@ -2289,7 +2360,7 @@
   // ----------------------------------------------------------------- start ---
   try {
     var savedSize = parseInt(localStorage.getItem(SIZE_KEY) || '', 10)
-    if (isFinite(savedSize) && savedSize >= MIN_SIZE && savedSize <= MAX_SIZE) state.size = savedSize
+    if (isFinite(savedSize) && savedSize >= MIN_SIZE && savedSize <= MAX_SIZE) state.preferredSize = savedSize
     var g = JSON.parse(localStorage.getItem(GAP_KEY) || 'null')
     if (g) { state.scrollGapOn = !!g.on; state.scrollGapPx = typeof g.px === 'number' && g.px > 0 ? Math.round(g.px) : 0 }
     var s = JSON.parse(localStorage.getItem(SOUND_KEY) || 'null')
@@ -2299,6 +2370,7 @@
     }
     var options = JSON.parse(localStorage.getItem(OPTIONS_KEY) || 'null')
     if (options) {
+      if (typeof options.character === 'string' && Object.hasOwn(CHARACTERS, options.character)) state.character = options.character
       ;['fxBowl', 'fxPat', 'fxHurt'].forEach(function (key) { state[key] = options[key] !== false })
       if (['auto', 'light', 'dark'].indexOf(options.theme) >= 0) state.theme = options.theme
       if (Array.isArray(options.cueVolumes) && options.cueVolumes.length === 4) state.cueVolumes = options.cueVolumes.map(function (n) { return isFinite(n) ? clamp(Number(n), 0, 100) : 100 })
@@ -2307,6 +2379,8 @@
     if (usage && usage.day === usageDay() && [usage.base, usage.topup, usage.last, usage.used].every(function (n) { return typeof n === 'number' && isFinite(n) })) state.usage = usage
   } catch (err) {}
 
+  renderCharacter()
+  fitSize()
   layout()
   if (!applyAnchorPos()) { state.h = 'right'; state.v = 'bottom'; state.hOff = 0; state.vOff = 0; settle() }
   updateScreen()

@@ -1,11 +1,11 @@
 {
   "name": "dsh-vk1-balance-widget",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
-  "description": "VK-1 官方授权维护的 DSH 网页插件：余额平板、扣费与喂饭动画、抚摸、铁盆堆叠、四类音效与本地剪辑库、今日消费和峰谷时钟",
+  "description": "VK-1 官方授权维护的 DSH 网页插件：四角色切换、余额平板、扣费与喂饭动画、抚摸、铁盆堆叠、四类音效与本地剪辑库、今日消费和节假日峰谷时钟",
   "type": "module",
   "exports": {
-    ".": "./index-v13.js",
+    ".": "./index-v14.js",
     "./package.json": "./package.json"
   },
   "dsh": {
@@ -14,8 +14,9 @@
     }
   },
   "files": [
-    "index-v13.js",
+    "index-v14.js",
     "update-checker-v1.js",
+    "calendar-v1.js",
     "asset-sources.json",
     "widget.js",
     "cordis.patch.yml",

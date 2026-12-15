@@ -10,6 +10,7 @@ class Element {
     this.dataset = {}; this.classList = { add() {}, remove() {}, toggle() {} }
     this.width = 610; this.height = 610; this.validity = { valid: true }; this.open = false
   }
+  get firstChild() { return this.children[0] }
   appendChild(el) { this.children.push(el); el.parentNode = this; return el }
   removeChild(el) { this.children = this.children.filter(x => x !== el); el.parentNode = null }
   setAttribute(key, value) { this[key] = value }
@@ -43,7 +44,7 @@ function fixture(saved = {}) {
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
   })
   context.window = context
-  const hook = `window.test = { state, pat, settings, hands, applyBalance, startCredit, onRiceFed, newBowl, dropIronPot, attachIronPot, ironHeadAnchor, ironStackIndex, ironOnHead, knockPotOff, updateBowls, updatePat, updateExpression, alphaBounds, blockPat, tickTablet, updateTablet, onTablet, frame, makeTick, noteUsage, saveOptions, showSettings, wavBlob, stop, ready() { hitReady = true } };`
+  const hook = `window.test = { chooseCharacter, art, quad, setSize, tariffAt, pixelHit, face(key) { return faces[key] }, artWidth, state, pat, settings, hands, applyBalance, startCredit, onRiceFed, newBowl, dropIronPot, attachIronPot, ironHeadAnchor, ironStackIndex, ironOnHead, knockPotOff, updateBowls, updatePat, updateExpression, alphaBounds, blockPat, tickTablet, updateTablet, onTablet, frame, makeTick, noteUsage, saveOptions, showSettings, wavBlob, stop, ready() { hitReady = true } };`
   vm.runInContext(source.replace('  window.__dshAppearanceWidgets = window.__dshAppearanceWidgets || {}', hook + '\n  window.__dshAppearanceWidgets = window.__dshAppearanceWidgets || {}'), context)
   return { ...context.test, storage, documentEvents, windowEvents }
 }
@@ -172,3 +173,51 @@ console.log('Verified modern widget behavior: settlement, isolated demos, switch
   t.stop()
 }
 console.log('Verified upstream expression priorities and HD art alpha-crop bounds.')
+
+{
+  const t = fixture()
+  const cases = [
+    ['2026-12-14T08:59:59', true, 1], ['2026-12-14T09:00:00', false, 10800],
+    ['2026-12-14T12:00:00', true, 7200], ['2026-12-14T14:00:00', false, 14400],
+    ['2026-12-18T18:00:00', true, 63 * 3600], ['2026-12-20T10:00:00', true, 23 * 3600],
+    ['2026-09-30T18:00:00', true, 183 * 3600], ['2026-12-31T18:00:00', true, 87 * 3600],
+    ['2027-02-04T18:00:00', true, 255 * 3600], ['2027-02-14T10:00:00', true, 23 * 3600],
+    ['2028-01-03T10:00:00', false, 7200, true],
+  ]
+  for (const [local, off, left, estimated = false] of cases) {
+    const actual = t.tariffAt(new Date(local + 'Z'))
+    assert.deepEqual({ ...actual }, { off, left, estimated }, local)
+  }
+  t.stop()
+}
+{
+  const t = fixture()
+  t.applyBalance(42, false)
+  t.setSize(340)
+  for (const id of ['gpt', 'gemini', 'claude', 'deepseek', 'gemini']) {
+    t.chooseCharacter(id)
+    assert.equal(t.state.character, id)
+    assert.equal(t.artWidth(), id === 'deepseek' ? 340 : 510)
+    assert.equal(t.art.children.length, 8)
+    assert.equal(t.state.real, 42)
+    if (id !== 'deepseek') {
+      assert.ok(t.art.firstChild.src.endsWith('sprite-' + id + '.png'))
+      for (const key of ['nervous', 'aloof', 'calm']) assert.ok(t.face(key).src.endsWith('face-' + id + '-' + key + '.png'))
+    }
+    for (const anchor of ['left', 'right']) {
+      t.state.h = anchor
+      const points = t.quad().P
+      const x = (points[0].x + points[2].x) / 2
+      assert.ok(t.onTablet(t.state.left + (anchor === 'left' ? x : t.artWidth() - x), t.state.top + (points[0].y + points[2].y) / 2))
+    }
+  }
+  t.chooseCharacter('__proto__')
+  assert.equal(t.state.character, 'gemini')
+  const restored = fixture(Object.fromEntries(t.storage))
+  assert.equal(restored.state.character, 'gemini')
+  restored.setSize(1200)
+  assert.equal(restored.artWidth(), 1200)
+  assert.equal(restored.state.size, 800)
+  t.stop(); restored.stop()
+}
+console.log('Verified Beijing clock boundaries, holidays, year rollover, character persistence and mirrored tablet geometry.')
